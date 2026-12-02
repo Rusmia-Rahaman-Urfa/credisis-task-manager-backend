@@ -9,7 +9,7 @@ A modern **Node.js (ES Modules)**, **Express 5**, and **MongoDB / Mongoose** RES
 - **Runtime:** Node.js (ES Modules — `"type": "module"`)
 - **Framework:** Express `^5.3.0`
 - **Database & ODM:** MongoDB + Mongoose `^9.13.1`
-- **Security & Middleware:** `helmet`, `cors`, `express-rate-limit`, `cookie-parser`, `dotenv`
+- **Authentication & Security:** `jsonwebtoken`, `bcryptjs`, `helmet`, `cors`, `express-rate-limit`, `cookie-parser`, `dotenv`
 - **Tooling:** `nodemon`, `eslint` (flat config), `prettier`
 
 ---
@@ -31,14 +31,22 @@ NODE_ENV=development
 PORT=5000
 MONGODB_URL=mongodb+srv://<username>:<password>@<cluster>/<database>
 CORS_ORIGIN=http://localhost:3000
+JWT_ACCESS_SECRET=your_access_token_secret
+JWT_REFRESH_SECRET=your_refresh_token_secret
+JWT_ACCESS_EXPIRES_IN=15m
+JWT_REFRESH_EXPIRES_IN=7d
 ```
 
-| Variable      | Required | Default       | Description                                            |
-| ------------- | -------- | ------------- | ------------------------------------------------------ |
-| `MONGODB_URL` | **Yes**  | —             | MongoDB connection string (validated at startup)       |
-| `PORT`        | No       | `5000`        | Port the HTTP server listens on                        |
-| `NODE_ENV`    | No       | `development` | `development` includes error `stack` in JSON responses |
-| `CORS_ORIGIN` | No       | `*`           | Allowed origin(s) for CORS with `credentials: true`    |
+| Variable                 | Required | Default       | Description                                            |
+| ------------------------ | -------- | ------------- | ------------------------------------------------------ |
+| `MONGODB_URL`            | **Yes**  | —             | MongoDB connection string (validated at startup)       |
+| `JWT_ACCESS_SECRET`      | **Yes**  | —             | Secret used to sign and verify JWT access tokens       |
+| `JWT_REFRESH_SECRET`     | **Yes**  | —             | Secret used to sign and verify JWT refresh tokens      |
+| `JWT_ACCESS_EXPIRES_IN`  | No       | `15m`         | Access token expiration duration                       |
+| `JWT_REFRESH_EXPIRES_IN` | No       | `7d`          | Refresh token expiration duration                      |
+| `PORT`                   | No       | `5000`        | Port the HTTP server listens on                        |
+| `NODE_ENV`               | No       | `development` | `development` includes error `stack` in JSON responses |
+| `CORS_ORIGIN`            | No       | `*`           | Allowed origin(s) for CORS with `credentials: true`    |
 
 > **Note:** `config/env.js` loads `.env` and throws immediately on startup if `MONGODB_URL` is missing.
 
@@ -65,22 +73,30 @@ GET /api/v1/health
 ```text
 credisis-task-manager-backend/
 ├── config/
-│   ├── db.js                 # MongoDB connection & graceful disconnect helpers
-│   └── env.js                # Environment variable loading & startup validation
-├── controllers/              # HTTP request/response handlers (thin layer)
+│   ├── db.js                    # MongoDB connection & graceful disconnect helpers
+│   └── env.js                   # Environment variable loading & startup validation
+├── controllers/
+│   ├── auth.controller.js       # Auth HTTP handlers (register, login, logout, me)
+│   └── task.controller.js       # Task CRUD HTTP handlers
 ├── middlewares/
-│   └── errorHandler.js       # notFoundHandler & global errorHandler
+│   ├── auth.middleware.js       # JWT protect middleware & TokenBlacklist check
+│   └── errorHandler.js          # notFoundHandler & global errorHandler
 ├── models/
-│   ├── task.schema.js        # Task Mongoose schema & model
-│   └── user.schema.js        # User Mongoose schema & model
-├── routes/                   # Express routers mounted under /api/v1
-├── services/                 # Business logic & database operations
+│   ├── task.schema.js           # Task Mongoose schema & model
+│   ├── tokenBlacklist.schema.js # Revoked JWT jti TTL blacklist schema
+│   └── user.schema.js           # User Mongoose schema & model
+├── routes/
+│   ├── auth.routes.js           # /api/v1/auth router (with authLimiter)
+│   └── task.routes.js           # /api/v1/tasks router
+├── services/
+│   ├── auth.service.js          # Auth business logic & JWT token issuance
+│   └── task.service.js          # User-scoped Task CRUD queries
 ├── utils/
-│   ├── ApiError.js           # Custom operational error class
-│   ├── catchAsync.js         # Async wrapper that forwards errors to next()
-│   └── sendResponse.js       # Standardized JSON success response helper
-├── app.js                    # Express app, middleware pipeline, /api/v1 routes, error handlers
-├── server.js                 # Entry point: DB connection, HTTP server, graceful shutdown
+│   ├── ApiError.js              # Custom operational error class
+│   ├── catchAsync.js            # Async wrapper that forwards errors to next()
+│   └── sendResponse.js          # Standardized JSON success response helper
+├── app.js                       # Express app, middleware pipeline, /api/v1 routes, error handlers
+├── server.js                    # Entry point: DB connection, HTTP server, graceful shutdown
 ├── eslint.config.js          # ESLint 10 flat config (ESM + Prettier)
 ├── .prettierrc               # Prettier formatting rules
 └── package.json
@@ -203,6 +219,35 @@ app.use('/api/v1/tasks', taskRoutes);
 
 ---
 
+## API Endpoints
+
+### Health
+
+| Method | Path             | Auth | Description           |
+| ------ | ---------------- | ---- | --------------------- |
+| `GET`  | `/api/v1/health` | No   | Check API availability |
+
+### Auth (`/api/v1/auth`)
+
+| Method | Path                    | Auth | Description                                        |
+| ------ | ----------------------- | ---- | -------------------------------------------------- |
+| `POST` | `/api/v1/auth/register` | No   | Register a new user (rate-limited: 10 req / 15m)   |
+| `POST` | `/api/v1/auth/login`    | No   | Login and receive tokens (rate-limited: 10 / 15m)  |
+| `POST` | `/api/v1/auth/logout`   | Yes  | Revoke current access token `jti` via blacklist    |
+| `GET`  | `/api/v1/auth/me`       | Yes  | Get the currently authenticated user               |
+
+### Tasks (`/api/v1/tasks`)
+
+| Method   | Path                | Auth | Description                                                         |
+| -------- | ------------------- | ---- | ------------------------------------------------------------------- |
+| `POST`   | `/api/v1/tasks`     | Yes  | Create a task (`title`, `description`, `state`, `priority`, `due_date`) |
+| `GET`    | `/api/v1/tasks`     | Yes  | List current user's tasks (optional `?state=` & `?priority=` filters)  |
+| `GET`    | `/api/v1/tasks/:id` | Yes  | Get a single task owned by the current user                         |
+| `PATCH`  | `/api/v1/tasks/:id` | Yes  | Update allowed fields on a task owned by the current user           |
+| `DELETE` | `/api/v1/tasks/:id` | Yes  | Delete a task owned by the current user                             |
+
+---
+
 ## Authentication (Access & Refresh Tokens)
 
 Authentication uses a **dual-token JWT strategy** with short-lived **Access Tokens** and long-lived **Refresh Tokens**:
@@ -291,6 +336,13 @@ All unhandled routes (`notFoundHandler`) and thrown/rejected errors (`errorHandl
 | `due_date`    | Date     | Optional, defaults to `null`                                     |
 | `createdAt`   | Date     | Managed by Mongoose `timestamps: true`                           |
 | `updatedAt`   | Date     | Managed by Mongoose `timestamps: true`                           |
+
+### `TokenBlacklist` (`models/tokenBlacklist.schema.js`)
+
+| Field       | Type   | Notes                                              |
+| ----------- | ------ | -------------------------------------------------- |
+| `jti`       | String | Required, unique JWT ID of a logged-out token      |
+| `expiresAt` | Date   | Required, TTL index (`expires: 0`) for auto-cleanup |
 
 ---
 
