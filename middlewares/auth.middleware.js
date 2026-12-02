@@ -15,7 +15,8 @@ export const protect = catchAsync(async (req, res, next) => {
     process.env.JWT_ACCESS_SECRET
   );
 
-  if (await TokenBlacklist.exists({ jti: payload.jti })) {
+  const isRevoked = await TokenBlacklist.exists({ jti: payload.jti });
+  if (isRevoked) {
     throw new ApiError(401, 'Token has been logged out');
   }
 

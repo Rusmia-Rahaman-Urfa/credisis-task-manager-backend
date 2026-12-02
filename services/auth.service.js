@@ -39,7 +39,8 @@ export const register = async ({ name, email, password, phone_number }) => {
   }
 
   const normalizedEmail = email.toLowerCase().trim();
-  if (await User.exists({ email: normalizedEmail })) {
+  const emailExists = await User.exists({ email: normalizedEmail });
+  if (emailExists) {
     throw new ApiError(409, 'Email already registered');
   }
 
