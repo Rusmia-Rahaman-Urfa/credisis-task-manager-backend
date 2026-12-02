@@ -6,6 +6,7 @@ import helmet from 'helmet';
 import env from './config/env.js';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 import sendResponse from './utils/sendResponse.js';
+import authRoutes from './routes/auth.routes.js';
 
 const app = express();
 
@@ -48,6 +49,7 @@ app.get('/api/v1/health', (req, res) => {
 
 // Mount feature routes under /api/v1 here
 // e.g. app.use('/api/v1/tasks', taskRoutes);
+app.use('/api/v1/auth', authRoutes);
 
 // 404 Not Found handler
 app.use(notFoundHandler);
