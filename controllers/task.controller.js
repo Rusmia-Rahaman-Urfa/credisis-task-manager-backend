@@ -12,6 +12,16 @@ const ALLOWED_TASK_FIELDS = [
 ];
 
 export const createTask = catchAsync(async (req, res) => {
+    const body = req.body || {};
+
+    if (typeof body.title !== 'string' || !body.title.trim()) {
+        throw new ApiError(400, 'Title is required and must be a non-empty string');
+    }
+
+    if (body.description !== undefined && typeof body.description !== 'string') {
+        throw new ApiError(400, 'Description must be a string');
+    }
+
     const task = await taskService.createTask(req.body, req.user._id);
 
     return sendResponse(res, {
