@@ -203,6 +203,26 @@ app.use('/api/v1/tasks', taskRoutes);
 
 ---
 
+## Authentication (Access & Refresh Tokens)
+
+Authentication uses a **dual-token JWT strategy** with short-lived **Access Tokens** and long-lived **Refresh Tokens**:
+
+| Token             | Lifetime (Typical) | Transport / Storage                                                  | Purpose                                                |
+| ----------------- | ------------------ | -------------------------------------------------------------------- | ------------------------------------------------------ |
+| **Access Token**  | Short (e.g. `15m`) | `Authorization: Bearer <token>` header or `httpOnly` cookie          | Authorizes requests to protected `/api/v1/*` routes    |
+| **Refresh Token** | Long (e.g. `7d`)   | `httpOnly`, `Secure`, `SameSite` cookie (parsed via `cookie-parser`) | Issues a new Access Token when the current one expires |
+
+### Auth Flow
+
+1. **Login / Register:** Server verifies credentials, signs both an **Access Token** and a **Refresh Token** (using separate secrets), and sets the Refresh Token in an `httpOnly` cookie.
+2. **Protected Requests:** Client sends the Access Token (via `Authorization: Bearer <token>` or cookie). An auth middleware verifies it and attaches `req.user`.
+3. **Token Refresh:** When the Access Token expires (`TokenExpiredError` → `401`), the client calls the refresh endpoint; the server validates the Refresh Token from `req.cookies` and issues a fresh Access Token (and rotates the Refresh Token if configured).
+4. **Logout:** Server clears the token cookies and/or invalidates the stored refresh token.
+
+> **Error Handling:** `middlewares/errorHandler.js` already normalizes `JsonWebTokenError` and `TokenExpiredError` into `401` JSON responses.
+
+---
+
 ## Standardized Responses
 
 ### Success Response (`utils/sendResponse.js`)
