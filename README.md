@@ -1,16 +1,16 @@
 # Credosis Task Manager Backend
 
-A modern **Node.js (ES Modules)**, **Express 5**, and **MongoDB / Mongoose** REST API backend with structured error handling, standardized responses, security middleware, and strict linting/formatting conventions.
+A modern **TypeScript**, **Node.js (ES Modules)**, **Express 5**, and **MongoDB / Mongoose** REST API backend with structured error handling, standardized responses, security middleware, and strict linting/formatting conventions.
 
 ---
 
 ## Tech Stack
 
-- **Runtime:** Node.js (ES Modules — `"type": "module"`)
+- **Language & Runtime:** TypeScript `^5` + Node.js (ES Modules — `"type": "module"`)
 - **Framework:** Express `^5.3.0`
 - **Database & ODM:** MongoDB + Mongoose `^9.13.1`
 - **Authentication & Security:** `jsonwebtoken`, `bcryptjs`, `helmet`, `cors`, `express-rate-limit`, `cookie-parser`, `dotenv`
-- **Tooling:** `nodemon`, `eslint` (flat config), `prettier`
+- **Tooling:** `tsx` (dev watch), `tsup` (ESM bundler), `eslint` (`typescript-eslint` + flat config), `prettier`
 
 ---
 
@@ -48,15 +48,18 @@ JWT_REFRESH_EXPIRES_IN=7d
 | `NODE_ENV`               | No       | `development` | `development` includes error `stack` in JSON responses |
 | `CORS_ORIGIN`            | No       | `*`           | Allowed origin(s) for CORS with `credentials: true`    |
 
-> **Note:** `config/env.js` loads `.env` and throws immediately on startup if `MONGODB_URL` is missing.
+> **Note:** `config/env.ts` loads `.env` and throws immediately on startup if `MONGODB_URL` is missing.
 
 ### 3. Run the Server
 
 ```bash
-# Development (with hot-reload via nodemon)
+# Development (with hot-reload via tsx)
 npm run dev
 
-# Production
+# Build for production (bundles server.ts -> dist/server.js via tsup)
+npm run build
+
+# Production (runs compiled dist/server.js)
 npm start
 ```
 
@@ -73,32 +76,36 @@ GET /api/v1/health
 ```text
 credisis-task-manager-backend/
 ├── config/
-│   ├── db.js                    # MongoDB connection & graceful disconnect helpers
-│   └── env.js                   # Environment variable loading & startup validation
+│   ├── db.ts                    # MongoDB connection & graceful disconnect helpers
+│   └── env.ts                   # Environment variable loading & startup validation
 ├── controllers/
-│   ├── auth.controller.js       # Auth HTTP handlers (register, login, logout, me)
-│   └── task.controller.js       # Task CRUD HTTP handlers
+│   ├── auth.controller.ts       # Auth HTTP handlers (register, login, logout, me)
+│   └── task.controller.ts       # Task CRUD HTTP handlers
 ├── middlewares/
-│   ├── auth.middleware.js       # JWT protect middleware & TokenBlacklist check
-│   └── errorHandler.js          # notFoundHandler & global errorHandler
+│   ├── auth.middleware.ts       # JWT protect middleware & TokenBlacklist check
+│   └── errorHandler.ts          # notFoundHandler & global errorHandler
 ├── models/
-│   ├── task.schema.js           # Task Mongoose schema & model
-│   ├── tokenBlacklist.schema.js # Revoked JWT jti TTL blacklist schema
-│   └── user.schema.js           # User Mongoose schema & model
+│   ├── task.schema.ts           # Task Mongoose schema, TS types & model
+│   ├── tokenBlacklist.schema.ts # Revoked JWT jti TTL blacklist schema
+│   └── user.schema.ts           # User Mongoose schema, TS types & model
 ├── routes/
-│   ├── auth.routes.js           # /api/v1/auth router (with authLimiter)
-│   └── task.routes.js           # /api/v1/tasks router
+│   ├── auth.routes.ts           # /api/v1/auth router (with authLimiter)
+│   └── task.routes.ts           # /api/v1/tasks router (protected)
 ├── services/
-│   ├── auth.service.js          # Auth business logic & JWT token issuance
-│   └── task.service.js          # User-scoped Task CRUD queries
+│   ├── auth.service.ts          # Auth business logic & JWT token issuance
+│   └── task.service.ts          # User-scoped Task CRUD queries
+├── types/
+│   └── express.d.ts             # Express Request augmentation (req.user, req.auth)
 ├── utils/
-│   ├── ApiError.js              # Custom operational error class
-│   ├── catchAsync.js            # Async wrapper that forwards errors to next()
-│   └── sendResponse.js          # Standardized JSON success response helper
-├── app.js                       # Express app, middleware pipeline, /api/v1 routes, error handlers
-├── server.js                    # Entry point: DB connection, HTTP server, graceful shutdown
-├── eslint.config.js          # ESLint 10 flat config (ESM + Prettier)
-├── .prettierrc               # Prettier formatting rules
+│   ├── ApiError.ts              # Custom operational error class
+│   ├── catchAsync.ts            # Async wrapper that forwards errors to next()
+│   └── sendResponse.ts          # Standardized JSON success response helper
+├── app.ts                       # Express app, middleware pipeline, /api/v1 routes, error handlers
+├── server.ts                    # Entry point: DB connection, HTTP server, graceful shutdown
+├── tsconfig.json                # TypeScript compiler configuration (noEmit for typechecking)
+├── tsup.config.ts               # tsup production ESM bundler configuration
+├── eslint.config.js             # ESLint 10 flat config (TypeScript + Prettier)
+├── .prettierrc                  # Prettier formatting rules
 └── package.json
 ```
 
@@ -110,21 +117,22 @@ Follow these conventions when adding new features or modules:
 
 | Folder / Type   | Naming Pattern             | Example                        | Purpose                                          |
 | --------------- | -------------------------- | ------------------------------ | ------------------------------------------------ |
-| **Models**      | `<entity>.schema.js`       | `task.schema.js`               | Mongoose schema, indexes, and model export       |
-| **Services**    | `<entity>.service.js`      | `task.service.js`              | Business logic, DB queries, throwing `ApiError`  |
-| **Controllers** | `<entity>.controller.js`   | `task.controller.js`           | Parse `req`, call service, return `sendResponse` |
-| **Routes**      | `<entity>.routes.js`       | `task.routes.js`               | Map HTTP endpoints & middlewares to controllers  |
-| **Middlewares** | `<name>.js` (camelCase)    | `errorHandler.js`              | Express middleware functions                     |
-| **Utils**       | `<name>.js` / `<Class>.js` | `catchAsync.js`, `ApiError.js` | Reusable helpers and classes                     |
+| **Models**      | `<entity>.schema.ts`       | `task.schema.ts`               | Mongoose schema, TS interfaces, and model export |
+| **Services**    | `<entity>.service.ts`      | `task.service.ts`              | Business logic, DB queries, throwing `ApiError`  |
+| **Controllers** | `<entity>.controller.ts`   | `task.controller.ts`           | Parse `req`, call service, return `sendResponse` |
+| **Routes**      | `<entity>.routes.ts`       | `task.routes.ts`               | Map HTTP endpoints & middlewares to controllers  |
+| **Middlewares** | `<name>.ts` (camelCase)    | `errorHandler.ts`              | Express middleware functions                     |
+| **Utils**       | `<name>.ts` / `<Class>.ts` | `catchAsync.ts`, `ApiError.ts` | Reusable helpers and classes                     |
+| **Types**       | `<name>.d.ts`              | `express.d.ts`                 | Module augmentations and shared ambient types    |
 
 ### Module Syntax Rules
 
 - **Always use ES Modules (`import` / `export`)** — CommonJS (`require` / `module.exports`) is not used.
-- **Include `.js` file extensions** on all relative imports:
+- With `moduleResolution: "Bundler"` (`tsconfig.json` + `tsup`), use clean extensionless relative imports in `.ts` files:
 
-  ```js
-  import Task from '../models/task.schema.js';
-  import ApiError from '../utils/ApiError.js';
+  ```ts
+  import Task from '../models/task.schema';
+  import ApiError from '../utils/ApiError';
   ```
 
 ---
@@ -137,32 +145,36 @@ Every API endpoint follows a clean, layered pipeline:
 Request
   │
   ▼
-app.js (helmet → cors → rateLimiter on /api → body/cookie parsers)
+app.ts (helmet → cors → rateLimiter on /api → body/cookie parsers)
   │
   ▼
-routes/<entity>.routes.js (/api/v1/<resource>)
+routes/<entity>.routes.ts (/api/v1/<resource>)
   │
   ▼
-controllers/<entity>.controller.js  ── wrapped with catchAsync()
+controllers/<entity>.controller.ts  ── wrapped with catchAsync()
   │
   ▼
-services/<entity>.service.js        ── business logic & Mongoose queries; throws ApiError on failure
+services/<entity>.service.ts        ── business logic & Mongoose queries; throws ApiError on failure
   │
   ├── Success ──▶ sendResponse(res, { statusCode, message, data, meta })
   │
-  └── Error   ──▶ catchAsync forwards to next(err) ──▶ middlewares/errorHandler.js
+  └── Error   ──▶ catchAsync forwards to next(err) ──▶ middlewares/errorHandler.ts
 ```
 
 ### 1. Service Layer (`services/`)
 
 Keep database queries and business rules inside `services/`. Throw `ApiError` when an operation cannot proceed (e.g., missing record, unauthorized action, invalid state):
 
-```js
-// services/task.service.js
-import Task from '../models/task.schema.js';
-import ApiError from '../utils/ApiError.js';
+```ts
+// services/task.service.ts
+import type { Types } from 'mongoose';
+import Task, { type TaskDocument } from '../models/task.schema';
+import ApiError from '../utils/ApiError';
 
-export const getTaskById = async (taskId, userId) => {
+export const getTaskById = async (
+  taskId: string,
+  userId: Types.ObjectId
+): Promise<TaskDocument> => {
   const task = await Task.findOne({ _id: taskId, created_by: userId });
 
   if (!task) {
@@ -175,16 +187,19 @@ export const getTaskById = async (taskId, userId) => {
 
 ### 2. Controller Layer (`controllers/`) with `catchAsync`
 
-Wrap every async controller with `catchAsync` from `utils/catchAsync.js` so you never need repetitive `try/catch` blocks. Any thrown error (including `ApiError` from a service) is automatically passed to Express `next(err)` and handled by the global `errorHandler`:
+Wrap every async controller with `catchAsync` from `utils/catchAsync.ts` so you never need repetitive `try/catch` blocks. Any thrown error (including `ApiError` from a service) is automatically passed to Express `next(err)` and handled by the global `errorHandler`:
 
-```js
-// controllers/task.controller.js
-import * as taskService from '../services/task.service.js';
-import catchAsync from '../utils/catchAsync.js';
-import sendResponse from '../utils/sendResponse.js';
+```ts
+// controllers/task.controller.ts
+import * as taskService from '../services/task.service';
+import catchAsync from '../utils/catchAsync';
+import sendResponse from '../utils/sendResponse';
 
-export const getTask = catchAsync(async (req, res) => {
-  const task = await taskService.getTaskById(req.params.id, req.user.id);
+export const getTaskById = catchAsync(async (req, res) => {
+  const task = await taskService.getTaskById(
+    String(req.params.id),
+    req.user!._id
+  );
 
   return sendResponse(res, {
     statusCode: 200,
@@ -194,25 +209,26 @@ export const getTask = catchAsync(async (req, res) => {
 });
 ```
 
-### 3. Route Layer (`routes/`) & Mounting in `app.js`
+### 3. Route Layer (`routes/`) & Mounting in `app.ts`
 
-Define routes in `routes/<entity>.routes.js` and mount them in `app.js` under `/api/v1`:
+Define routes in `routes/<entity>.routes.ts` and mount them in `app.ts` under `/api/v1`:
 
-```js
-// routes/task.routes.js
+```ts
+// routes/task.routes.ts
 import { Router } from 'express';
-import { getTask } from '../controllers/task.controller.js';
+import { getTaskById } from '../controllers/task.controller';
+import { protect } from '../middlewares/auth.middleware';
 
 const router = Router();
-
-router.get('/:id', getTask);
+router.use(protect);
+router.get('/:id', getTaskById);
 
 export default router;
 ```
 
-```js
-// app.js
-import taskRoutes from './routes/task.routes.js';
+```ts
+// app.ts
+import taskRoutes from './routes/task.routes';
 
 app.use('/api/v1/tasks', taskRoutes);
 ```
@@ -264,13 +280,13 @@ Authentication uses a **dual-token JWT strategy** with short-lived **Access Toke
 3. **Token Refresh:** When the Access Token expires (`TokenExpiredError` → `401`), the client calls the refresh endpoint; the server validates the Refresh Token from `req.cookies` and issues a fresh Access Token (and rotates the Refresh Token if configured).
 4. **Logout:** Server clears the token cookies and/or invalidates the stored refresh token.
 
-> **Error Handling:** `middlewares/errorHandler.js` already normalizes `JsonWebTokenError` and `TokenExpiredError` into `401` JSON responses.
+> **Error Handling:** `middlewares/errorHandler.ts` already normalizes `JsonWebTokenError` and `TokenExpiredError` into `401` JSON responses.
 
 ---
 
 ## Standardized Responses
 
-### Success Response (`utils/sendResponse.js`)
+### Success Response (`utils/sendResponse.ts`)
 
 All successful endpoints should use `sendResponse(res, options)`:
 
@@ -286,7 +302,7 @@ All successful endpoints should use `sendResponse(res, options)`:
 
 - `data` and `meta` are omitted automatically when `null`.
 
-### Error Response (`middlewares/errorHandler.js`)
+### Error Response (`middlewares/errorHandler.ts`)
 
 All unhandled routes (`notFoundHandler`) and thrown/rejected errors (`errorHandler`) return a consistent JSON shape:
 
@@ -311,7 +327,7 @@ All unhandled routes (`notFoundHandler`) and thrown/rejected errors (`errorHandl
 
 ## Database Schemas
 
-### `User` (`models/user.schema.js`)
+### `User` (`models/user.schema.ts`)
 
 | Field             | Type     | Notes                                  |
 | ----------------- | -------- | -------------------------------------- |
@@ -323,7 +339,7 @@ All unhandled routes (`notFoundHandler`) and thrown/rejected errors (`errorHandl
 | `createdAt`       | Date     | Managed by Mongoose `timestamps: true` |
 | `updatedAt`       | Date     | Managed by Mongoose `timestamps: true` |
 
-### `Task` (`models/task.schema.js`)
+### `Task` (`models/task.schema.ts`)
 
 | Field         | Type     | Notes                                                            |
 | ------------- | -------- | ---------------------------------------------------------------- |
@@ -337,7 +353,7 @@ All unhandled routes (`notFoundHandler`) and thrown/rejected errors (`errorHandl
 | `createdAt`   | Date     | Managed by Mongoose `timestamps: true`                           |
 | `updatedAt`   | Date     | Managed by Mongoose `timestamps: true`                           |
 
-### `TokenBlacklist` (`models/tokenBlacklist.schema.js`)
+### `TokenBlacklist` (`models/tokenBlacklist.schema.ts`)
 
 | Field       | Type   | Notes                                               |
 | ----------- | ------ | --------------------------------------------------- |
@@ -348,11 +364,13 @@ All unhandled routes (`notFoundHandler`) and thrown/rejected errors (`errorHandl
 
 ## Available Scripts
 
-| Command                | Description                               |
-| ---------------------- | ----------------------------------------- |
-| `npm run dev`          | Start server with `nodemon` (auto-reload) |
-| `npm start`            | Start server with `node server.js`        |
-| `npm run lint`         | Run ESLint across the project             |
-| `npm run lint:fix`     | Auto-fix ESLint issues                    |
-| `npm run format`       | Format all files with Prettier            |
-| `npm run format:check` | Check formatting without modifying files  |
+| Command                | Description                                         |
+| ---------------------- | --------------------------------------------------- |
+| `npm run dev`          | Start dev server with `tsx watch server.ts`         |
+| `npm run build`        | Bundle `server.ts` into `dist/server.js` via `tsup` |
+| `npm start`            | Run production bundle (`node dist/server.js`)       |
+| `npm run typecheck`    | Run TypeScript typechecking (`tsc --noEmit`)        |
+| `npm run lint`         | Run ESLint across the project                       |
+| `npm run lint:fix`     | Auto-fix ESLint issues                              |
+| `npm run format`       | Format all files with Prettier                      |
+| `npm run format:check` | Check formatting without modifying files            |
