@@ -3,11 +3,11 @@ import cors from 'cors';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
-import env from './config/env.js';
-import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
-import sendResponse from './utils/sendResponse.js';
-import authRoutes from './routes/auth.routes.js';
-import taskRoutes from './routes/task.routes.js';
+import env from './config/env';
+import { errorHandler, notFoundHandler } from './middlewares/errorHandler';
+import authRoutes from './routes/auth.routes';
+import taskRoutes from './routes/task.routes';
+import sendResponse from './utils/sendResponse';
 
 const app = express();
 
@@ -41,15 +41,14 @@ app.use(express.urlencoded({ extended: true, limit: '16kb' }));
 app.use(cookieParser());
 
 // API v1 routes
-app.get('/api/v1/health', (req, res) => {
+app.get('/api/v1/health', (_req, res) => {
   sendResponse(res, {
     statusCode: 200,
     message: 'API v1 is running',
   });
 });
 
-// Mount feature routes under /api/v1 here
-// e.g. app.use('/api/v1/tasks', taskRoutes);
+// Mount feature routes under /api/v1
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/tasks', taskRoutes);
 

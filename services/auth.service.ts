@@ -1,37 +1,83 @@
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import User from '../models/user.schema.js';
-import TokenBlacklist from '../models/tokenBlacklist.schema.js';
-import ApiError from '../utils/ApiError.js';
+import type { Types } from 'mongoose';
+import TokenBlacklist from '../models/tokenBlacklist.schema';
+import User, { type UserDocument } from '../models/user.schema';
+import type { AuthTokenPayload } from '../types/express';
+import ApiError from '../utils/ApiError';
 
-const signToken = (userId, secret, expiresIn) =>
-  jwt.sign({ id: userId }, secret, { expiresIn, jwtid: crypto.randomUUID() });
+export interface RegisterInput {
+  name?: unknown;
+  email?: unknown;
+  password?: unknown;
+  phone_number?: string | null;
+}
 
-const toPublicUser = (u) => ({
+export interface LoginInput {
+  email?: unknown;
+  password?: unknown;
+}
+
+export interface PublicUser {
+  id: Types.ObjectId;
+  name: string;
+  email: string;
+  phone_number: string | null;
+}
+
+export interface AuthTokensResponse {
+  accessToken: string;
+  refreshToken: string;
+  user: PublicUser;
+}
+
+const signToken = (
+  userId: Types.ObjectId,
+  secret: string,
+  expiresIn: jwt.SignOptions['expiresIn']
+): string =>
+  jwt.sign({ id: userId }, secret, {
+    expiresIn,
+    jwtid: crypto.randomUUID(),
+  });
+
+const toPublicUser = (u: UserDocument): PublicUser => ({
   id: u._id,
   name: u.name,
   email: u.email,
   phone_number: u.phone_number,
 });
 
-const issueTokens = (user) => ({
+const issueTokens = (user: UserDocument): AuthTokensResponse => ({
   accessToken: signToken(
     user._id,
-    process.env.JWT_ACCESS_SECRET,
-    process.env.JWT_ACCESS_EXPIRES_IN || '15m'
+    process.env.JWT_ACCESS_SECRET as string,
+    (process.env.JWT_ACCESS_EXPIRES_IN || '15m') as jwt.SignOptions['expiresIn']
   ),
   refreshToken: signToken(
     user._id,
-    process.env.JWT_REFRESH_SECRET,
-    process.env.JWT_REFRESH_EXPIRES_IN || '7d'
+    process.env.JWT_REFRESH_SECRET as string,
+    (process.env.JWT_REFRESH_EXPIRES_IN || '7d') as jwt.SignOptions['expiresIn']
   ),
   user: toPublicUser(user),
 });
 
-export const register = async ({ name, email, password, phone_number }) => {
+export const register = async ({
+  name,
+  email,
+  password,
+  phone_number,
+}: RegisterInput): Promise<AuthTokensResponse> => {
   // typeof check blocks NoSQL injection like {"email": {"$ne": ""}}
-  if ([name, email, password].some((v) => typeof v !== 'string' || !v.trim())) {
+  if (
+    typeof name !== 'string' ||
+    !name.trim() ||
+    typeof email !== 'string' ||
+    !email.trim() ||
+    typeof password !== 'string' ||
+    !password.trim()
+  ) {
     throw new ApiError(400, 'name, email and password are required');
   }
   if (password.length < 8) {
@@ -50,13 +96,21 @@ export const register = async ({ name, email, password, phone_number }) => {
     name,
     email: normalizedEmail,
     hashed_password,
-    phone_number,
+    phone_number: phone_number ?? null,
   });
   return issueTokens(user);
 };
 
-export const login = async ({ email, password }) => {
-  if ([email, password].some((v) => typeof v !== 'string' || !v)) {
+export const login = async ({
+  email,
+  password,
+}: LoginInput): Promise<AuthTokensResponse> => {
+  if (
+    typeof email !== 'string' ||
+    !email ||
+    typeof password !== 'string' ||
+    !password
+  ) {
     throw new ApiError(400, 'email and password are required');
   }
 
@@ -71,14 +125,20 @@ export const login = async ({ email, password }) => {
   return issueTokens(user);
 };
 
-export const logout = async (accessPayload, refreshToken) => {
+export const logout = async (
+  accessPayload: AuthTokenPayload,
+  refreshToken?: unknown
+): Promise<void> => {
   const entries = [
     { jti: accessPayload.jti, expiresAt: new Date(accessPayload.exp * 1000) },
   ];
 
   if (typeof refreshToken === 'string') {
     try {
-      const r = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+      const r = jwt.verify(
+        refreshToken,
+        process.env.JWT_REFRESH_SECRET as string
+      ) as AuthTokenPayload;
       entries.push({ jti: r.jti, expiresAt: new Date(r.exp * 1000) });
     } catch {
       // expired or invalid refresh token: nothing left to revoke, logout still succeeds

@@ -223,28 +223,28 @@ app.use('/api/v1/tasks', taskRoutes);
 
 ### Health
 
-| Method | Path             | Auth | Description           |
-| ------ | ---------------- | ---- | --------------------- |
+| Method | Path             | Auth | Description            |
+| ------ | ---------------- | ---- | ---------------------- |
 | `GET`  | `/api/v1/health` | No   | Check API availability |
 
 ### Auth (`/api/v1/auth`)
 
-| Method | Path                    | Auth | Description                                        |
-| ------ | ----------------------- | ---- | -------------------------------------------------- |
-| `POST` | `/api/v1/auth/register` | No   | Register a new user (rate-limited: 10 req / 15m)   |
-| `POST` | `/api/v1/auth/login`    | No   | Login and receive tokens (rate-limited: 10 / 15m)  |
-| `POST` | `/api/v1/auth/logout`   | Yes  | Revoke current access token `jti` via blacklist    |
-| `GET`  | `/api/v1/auth/me`       | Yes  | Get the currently authenticated user               |
+| Method | Path                    | Auth | Description                                       |
+| ------ | ----------------------- | ---- | ------------------------------------------------- |
+| `POST` | `/api/v1/auth/register` | No   | Register a new user (rate-limited: 10 req / 15m)  |
+| `POST` | `/api/v1/auth/login`    | No   | Login and receive tokens (rate-limited: 10 / 15m) |
+| `POST` | `/api/v1/auth/logout`   | Yes  | Revoke current access token `jti` via blacklist   |
+| `GET`  | `/api/v1/auth/me`       | Yes  | Get the currently authenticated user              |
 
 ### Tasks (`/api/v1/tasks`)
 
-| Method   | Path                | Auth | Description                                                         |
-| -------- | ------------------- | ---- | ------------------------------------------------------------------- |
+| Method   | Path                | Auth | Description                                                             |
+| -------- | ------------------- | ---- | ----------------------------------------------------------------------- |
 | `POST`   | `/api/v1/tasks`     | Yes  | Create a task (`title`, `description`, `state`, `priority`, `due_date`) |
-| `GET`    | `/api/v1/tasks`     | Yes  | List current user's tasks (optional `?state=` & `?priority=` filters)  |
-| `GET`    | `/api/v1/tasks/:id` | Yes  | Get a single task owned by the current user                         |
-| `PATCH`  | `/api/v1/tasks/:id` | Yes  | Update allowed fields on a task owned by the current user           |
-| `DELETE` | `/api/v1/tasks/:id` | Yes  | Delete a task owned by the current user                             |
+| `GET`    | `/api/v1/tasks`     | Yes  | List current user's tasks (optional `?state=` & `?priority=` filters)   |
+| `GET`    | `/api/v1/tasks/:id` | Yes  | Get a single task owned by the current user                             |
+| `PATCH`  | `/api/v1/tasks/:id` | Yes  | Update allowed fields on a task owned by the current user               |
+| `DELETE` | `/api/v1/tasks/:id` | Yes  | Delete a task owned by the current user                                 |
 
 ---
 
@@ -339,9 +339,9 @@ All unhandled routes (`notFoundHandler`) and thrown/rejected errors (`errorHandl
 
 ### `TokenBlacklist` (`models/tokenBlacklist.schema.js`)
 
-| Field       | Type   | Notes                                              |
-| ----------- | ------ | -------------------------------------------------- |
-| `jti`       | String | Required, unique JWT ID of a logged-out token      |
+| Field       | Type   | Notes                                               |
+| ----------- | ------ | --------------------------------------------------- |
+| `jti`       | String | Required, unique JWT ID of a logged-out token       |
 | `expiresAt` | Date   | Required, TTL index (`expires: 0`) for auto-cleanup |
 
 ---

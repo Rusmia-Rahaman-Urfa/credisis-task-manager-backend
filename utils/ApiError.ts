@@ -1,8 +1,19 @@
+export interface ErrorDetail {
+  field?: string;
+  message: string;
+}
+
 class ApiError extends Error {
+  statusCode: number;
+  data: null;
+  success: boolean;
+  errors: ErrorDetail[];
+  isOperational: boolean;
+
   constructor(
-    statusCode,
+    statusCode: number,
     message = 'Something went wrong',
-    errors = [],
+    errors: ErrorDetail[] = [],
     stack = ''
   ) {
     super(message);

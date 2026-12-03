@@ -1,19 +1,38 @@
-import env from '../config/env.js';
-import ApiError from '../utils/ApiError.js';
+import type { NextFunction, Request, Response } from 'express';
+import env from '../config/env';
+import ApiError, { type ErrorDetail } from '../utils/ApiError';
 
-export const notFoundHandler = (req, res, next) => {
+interface MongooseLikeError extends Error {
+  statusCode?: number;
+  errors?: ErrorDetail[] | Record<string, { path: string; message: string }>;
+  path?: string;
+  value?: unknown;
+  code?: number;
+  keyValue?: Record<string, unknown>;
+}
+
+export const notFoundHandler = (
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): void => {
   next(new ApiError(404, `Route not found: ${req.originalUrl}`));
 };
 
-export const errorHandler = (err, req, res, _next) => {
+export const errorHandler = (
+  err: MongooseLikeError,
+  _req: Request,
+  res: Response,
+  _next: NextFunction
+) => {
   let statusCode = err.statusCode || 500;
   let message = err.message || 'Internal Server Error';
-  let errors = Array.isArray(err.errors) ? err.errors : [];
+  let errors: ErrorDetail[] = Array.isArray(err.errors) ? err.errors : [];
 
   // Mongoose invalid ObjectId
   if (err.name === 'CastError') {
     statusCode = 400;
-    message = `Invalid ${err.path}: ${err.value}`;
+    message = `Invalid ${err.path}: ${String(err.value)}`;
   }
 
   // Mongoose duplicate key error
@@ -27,7 +46,11 @@ export const errorHandler = (err, req, res, _next) => {
   }
 
   // Mongoose validation error
-  if (err.name === 'ValidationError') {
+  if (
+    err.name === 'ValidationError' &&
+    err.errors &&
+    !Array.isArray(err.errors)
+  ) {
     statusCode = 400;
     message = 'Validation failed';
     errors = Object.values(err.errors).map((e) => ({

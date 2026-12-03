@@ -1,13 +1,16 @@
 import { Router } from 'express';
 import {
-    createTask,
-    deleteTask,
-    getAllTasks,
-    getTaskById,
-    updateTask,
-} from '../controllers/task.controller.js';
+  createTask,
+  deleteTask,
+  getAllTasks,
+  getTaskById,
+  updateTask,
+} from '../controllers/task.controller';
+import { protect } from '../middlewares/auth.middleware';
 
 const router = Router();
+
+router.use(protect);
 
 router.post('/', createTask);
 router.get('/', getAllTasks);
