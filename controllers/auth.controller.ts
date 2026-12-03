@@ -1,6 +1,6 @@
-import catchAsync from '../utils/catchAsync.js';
-import sendResponse from '../utils/sendResponse.js';
-import * as authService from '../services/auth.service.js';
+import * as authService from '../services/auth.service';
+import catchAsync from '../utils/catchAsync';
+import sendResponse from '../utils/sendResponse';
 
 export const register = catchAsync(async (req, res) => {
   const data = await authService.register(req.body);
@@ -17,12 +17,12 @@ export const login = catchAsync(async (req, res) => {
 });
 
 export const logout = catchAsync(async (req, res) => {
-  await authService.logout(req.auth, req.body?.refreshToken);
+  await authService.logout(req.auth!, req.body?.refreshToken);
   sendResponse(res, { statusCode: 200, message: 'Logout successful' });
 });
 
 export const me = catchAsync(async (req, res) => {
-  const { _id, name, email, phone_number } = req.user;
+  const { _id, name, email, phone_number } = req.user!;
   sendResponse(res, {
     statusCode: 200,
     message: 'Profile fetched',

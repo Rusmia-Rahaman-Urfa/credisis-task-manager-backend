@@ -1,13 +1,13 @@
 import mongoose from 'mongoose';
-import env from './env.js';
+import env from './env';
 
-export const connectDB = async () => {
+export const connectDB = async (): Promise<typeof mongoose> => {
   const conn = await mongoose.connect(env.MONGODB_URL);
   console.log(`MongoDB connected: ${conn.connection.host}`);
   return conn;
 };
 
-export const disconnectDB = async () => {
+export const disconnectDB = async (): Promise<void> => {
   await mongoose.connection.close();
 };
 

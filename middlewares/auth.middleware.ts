@@ -1,10 +1,11 @@
 import jwt from 'jsonwebtoken';
-import User from '../models/user.schema.js';
-import TokenBlacklist from '../models/tokenBlacklist.schema.js';
-import ApiError from '../utils/ApiError.js';
-import catchAsync from '../utils/catchAsync.js';
+import TokenBlacklist from '../models/tokenBlacklist.schema';
+import User from '../models/user.schema';
+import type { AuthTokenPayload } from '../types/express';
+import ApiError from '../utils/ApiError';
+import catchAsync from '../utils/catchAsync';
 
-export const protect = catchAsync(async (req, res, next) => {
+export const protect = catchAsync(async (req, _res, next) => {
   const header = req.headers.authorization;
   if (!header?.startsWith('Bearer ')) {
     throw new ApiError(401, 'Not authenticated');
@@ -12,8 +13,8 @@ export const protect = catchAsync(async (req, res, next) => {
 
   const payload = jwt.verify(
     header.split(' ')[1],
-    process.env.JWT_ACCESS_SECRET
-  );
+    process.env.JWT_ACCESS_SECRET as string
+  ) as AuthTokenPayload;
 
   const isRevoked = await TokenBlacklist.exists({ jti: payload.jti });
   if (isRevoked) {

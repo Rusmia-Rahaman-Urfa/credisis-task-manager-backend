@@ -1,6 +1,22 @@
-import mongoose from 'mongoose';
+import mongoose, { type HydratedDocument, type Types } from 'mongoose';
 
-const taskSchema = new mongoose.Schema(
+export type TaskState = 'pending' | 'in_progress' | 'completed';
+export type TaskPriority = 'low' | 'medium' | 'high';
+
+export interface ITask {
+  title: string;
+  description: string;
+  state: TaskState;
+  priority: TaskPriority;
+  created_by: Types.ObjectId;
+  due_date: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type TaskDocument = HydratedDocument<ITask>;
+
+const taskSchema = new mongoose.Schema<ITask>(
   {
     title: {
       type: String,
@@ -42,12 +58,11 @@ const taskSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-    versionKey: false,
   }
 );
 
 taskSchema.index({ created_by: 1, state: 1 });
 
-const Task = mongoose.model('Task', taskSchema);
+const Task = mongoose.model<ITask>('Task', taskSchema);
 
 export default Task;
